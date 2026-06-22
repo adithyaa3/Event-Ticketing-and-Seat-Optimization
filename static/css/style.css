@@ -1,0 +1,9 @@
+body {font-family: 'Segoe UI', sans-serif; background:#f8f9fa;}
+.hover-card{transition:transform .2s,box-shadow .2s;}
+.hover-card:hover{transform:translateY(-5px);box-shadow:0 8px 20px rgba(0,0,0,.1)!important;}
+
+.seat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:10px;margin:15px 0;}
+.seat-btn{padding:10px 6px;font-size:.85rem;border:2px solid #ddd;background:#fff;
+          border-radius:8px;cursor:pointer;transition:.2s;}
+.seat-btn:hover{background:#e3f2fd;border-color:#2196f3;}
+.seat-btn.selected{background:#1976d2;color:#fff;border-color:#1976d2;}

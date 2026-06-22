@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Organize Event{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Create New Event</h2>
+<div class="card shadow">
+  <div class="card-body">
+    <form method="POST">
+      <div class="mb-3">
+        <label class="form-label">Event Name</label>
+        <input type="text" name="event_name" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Date & Time</label>
+        <input type="datetime-local" name="event_date" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Venue</label>
+        <select name="venue_id" class="form-select" required>
+          {% for vid, vname in venues %}
+          <option value="{{ vid }}">{{ vname }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Category</label>
+        <select name="category_id" class="form-select" required>
+          {% for cid, cname in categories %}
+          <option value="{{ cid }}">{{ cname }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-success w-100">Create Event</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

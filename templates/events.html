@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Events{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-primary">Available Events</h2>
+
+  <div class="row g-4">
+    {% for ev in events %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card h-100 shadow-sm border-0 hover-card">
+        <div class="card-body d-flex flex-column">
+          <h5 class="card-title text-dark fw-bold">{{ ev[1] }}</h5>
+          <p class="card-text text-muted small">
+            <i class="fas fa-calendar-alt text-primary"></i> <strong>Date:</strong> {{ ev[2] }}<br>
+            <i class="fas fa-map-marker-alt text-danger"></i> <strong>Venue:</strong> {{ ev[3] }}<br>
+            <i class="fas fa-user-tie text-success"></i> <strong>Organizer:</strong> {{ ev[4] }}<br>
+            <i class="fas fa-chair text-warning"></i> <strong>Booked:</strong> {{ ev[6] }} / {{ ev[5] }} seats
+          </p>
+          <div class="mt-auto">
+            <button class="btn btn-primary w-100 book-btn"
+                    data-event-id="{{ ev[0] }}"
+                    data-event-name="{{ ev[1] }}">
+              <i class="fas fa-ticket-alt"></i> Book Ticket
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Seat Modal -->
+<div class="modal fade" id="seatModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">Select Seat for <span id="modalEventName"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="seatContainer">
+        <div class="text-center">
+          <div class="spinner-border text-primary"></div>
+          <p>Loading seats...</p>
+        </div>
+      </div>
+      <div class="modal-footer d-none" id="seatFooter">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="confirmBookingBtn" disabled>Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const modal = document.getElementById('seatModal');
+  const seatContainer = document.getElementById('seatContainer');
+  const modalEventName = document.getElementById('modalEventName');
+  const seatFooter = document.getElementById('seatFooter');
+  const confirmBtn = document.getElementById('confirmBookingBtn');
+  let selectedSeat = null;
+  let currentEventId = null;
+
+  document.querySelectorAll('.book-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentEventId = btn.dataset.eventId;
+      modalEventName.textContent = btn.dataset.eventName;
+      selectedSeat = null;
+      confirmBtn.disabled = true;
+      seatFooter.classList.add('d-none');
+      seatContainer.innerHTML = `<div class="text-center"><div class="spinner-border text-primary"></div><p>Loading...</p></div>`;
+      new bootstrap.Modal(modal).show();
+
+      fetch(`/api/seats/${currentEventId}`)
+        .then(r => r.json())
+        .then(seats => {
+          if (seats.length === 0) {
+            seatContainer.innerHTML = `<p class="text-danger text-center">No seats available!</p>`;
+            return;
+          }
+          seatContainer.innerHTML = `
+            <div class="mb-3">
+              <label class="form-label fw-bold">Payment Method</label>
+              <select id="payMethod" class="form-select">
+                <option value="cash">Cash</option>
+                <option value="credit_card">Credit Card</option>
+                <option value="debit_card">Debit Card</option>
+                <option value="upi">UPI</option>
+                <option value="wallet">Wallet</option>
+              </select>
+            </div>
+            <div class="seat-grid mb-3">
+              ${seats.map(s => `
+                <button class="seat-btn" data-seat-id="${s.seat_id}" data-price="${s.price}">
+                  <div>${s.seat_number}</div>
+                  <div>₹${s.price}</div>
+                </button>`).join('')}
+            </div>
+            <div class="alert alert-info small" id="info" style="display:none;">
+              Selected: <strong id="selNum"></strong> – ₹<span id="selPrice"></span>
+            </div>
+          `;
+          seatFooter.classList.remove('d-none');
+
+          document.querySelectorAll('.seat-btn').forEach(b => {
+            b.addEventListener('click', () => {
+              document.querySelectorAll('.seat-btn').forEach(x => x.classList.remove('selected'));
+              b.classList.add('selected');
+              selectedSeat = { id: b.dataset.seatId, num: b.children[0].textContent, price: b.dataset.price };
+              document.getElementById('selNum').textContent = selectedSeat.num;
+              document.getElementById('selPrice').textContent = selectedSeat.price;
+              document.getElementById('info').style.display = 'block';
+              confirmBtn.disabled = false;
+            });
+          });
+        });
+    });
+  });
+
+  confirmBtn.addEventListener('click', () => {
+    if (!selectedSeat) return;
+    const payload = {
+      event_id: currentEventId,
+      seat_id: selectedSeat.id,
+      payment_method: document.getElementById('payMethod').value
+    };
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = 'Booking...';
+    fetch('/api/book', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(d => {
+      if (d.success) {
+        bootstrap.Modal.getInstance(modal).hide();
+        setTimeout(() => window.location = `/booking/success/${d.booking_id}`, 300);
+      } else {
+        alert('Error: ' + d.error);
+      }
+    });
+  });
+});
+</script>
+
+<style>
+.hover-card { transition: .3s; }
+.hover-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,.15)!important; }
+.seat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px,1fr)); gap: 12px; max-height: 300px; overflow-y: auto; padding: 10px; background: #f8f9fa; border-radius: 8px; }
+.seat-btn { border: 2px solid #ced4da; background: white; border-radius: 10px; padding: 8px; font-size: .8rem; text-align: center; cursor: pointer; }
+.seat-btn:hover { border-color: #0d6efd; background: #e7f0ff; }
+.seat-btn.selected { background: #0d6efd; color: white; border-color: #0d6efd; }
+</style>
+{% endblock %}
